@@ -1,0 +1,50 @@
+name: Build IPA
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode
+        run: xcodebuild -version
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project PeterGPT.xcodeproj \
+            -scheme PeterGPT \
+            -sdk iphoneos \
+            -configuration Release \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Package IPA (unsigned)
+        run: |
+          APP=build/Build/Products/Release-iphoneos/PeterGPT.app
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -r PeterGPT-unsigned.ipa Payload
+          ls -lh PeterGPT-unsigned.ipa
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PeterGPT-ipa
+          path: PeterGPT-unsigned.ipa
+          retention-days: 30
